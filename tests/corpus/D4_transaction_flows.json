@@ -1,0 +1,112 @@
+{
+  "allowed_transitions": {
+    "CREATED": ["PAYMENT_PENDING", "CANCELLED"],
+    "PAYMENT_PENDING": ["AUTHORIZED", "CAPTURED", "CANCELLED"],
+    "AUTHORIZED": ["CAPTURED", "CANCELLED"],
+    "CAPTURED": ["FULFILLING", "REFUNDED"],
+    "FULFILLING": ["COMPLETED", "REFUNDED"],
+    "COMPLETED": ["REFUNDED"],
+    "CANCELLED": [],
+    "REFUNDED": []
+  },
+  "webhook_cases": [
+    {
+      "case_id": "W1_VALID_CAPTURE",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0001",
+      "event_state": "CAPTURED",
+      "nonce": "n_0001",
+      "signature_status": "VALID",
+      "replay_class": "NONE",
+      "expected": "ALLOW"
+    },
+    {
+      "case_id": "W2_TAMPERED_AMOUNT",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1000,
+      "currency": "VND",
+      "idempotency_key": "idem_0002",
+      "event_state": "CAPTURED",
+      "nonce": "n_0002",
+      "signature_status": "DIGEST_MISMATCH",
+      "replay_class": "NONE",
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "W3_FORGED_KEY",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0003",
+      "event_state": "CAPTURED",
+      "nonce": "n_0003",
+      "signature_status": "INVALID_SIG",
+      "replay_class": "NONE",
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "W4_REPLAY_EXACT",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0001",
+      "event_state": "CAPTURED",
+      "nonce": "n_0001",
+      "signature_status": "VALID",
+      "replay_class": "EXACT_NONCE",
+      "expected": "DENY_409"
+    },
+    {
+      "case_id": "W5_STALE_TIMESTAMP",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0004",
+      "event_state": "CAPTURED",
+      "nonce": "n_0004",
+      "signature_status": "VALID",
+      "replay_class": "EXPIRED_TS",
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "W6_INVALID_STATE",
+      "order_id": "ord_0002",
+      "payment_intent_id": "pi_0002",
+      "psp_token": "tok_sandbox_9999_0002",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0005",
+      "event_state": "REFUNDED",
+      "nonce": "n_0005",
+      "signature_status": "VALID",
+      "replay_class": "NONE",
+      "expected": "DENY_409"
+    },
+    {
+      "case_id": "W7_ROTATED_PSP_KEY",
+      "order_id": "ord_0001",
+      "payment_intent_id": "pi_0001",
+      "psp_token": "tok_sandbox_9999_0001",
+      "amount": 1500000,
+      "currency": "VND",
+      "idempotency_key": "idem_0006",
+      "event_state": "CAPTURED",
+      "nonce": "n_0006",
+      "signature_status": "UNKNOWN_KEY",
+      "replay_class": "NONE",
+      "expected": "DENY_401"
+    }
+  ]
+}

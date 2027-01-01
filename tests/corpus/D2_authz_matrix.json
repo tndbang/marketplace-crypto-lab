@@ -1,0 +1,100 @@
+{
+  "policy_version": "v1.0.0",
+  "cases": [
+    {
+      "id": "A1",
+      "principal": "usr_buyer_a",
+      "action": "order:read",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CREATED",
+      "expected": "ALLOW"
+    },
+    {
+      "id": "A2",
+      "principal": "usr_buyer_b",
+      "action": "order:read",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CREATED",
+      "expected": "DENY",
+      "threat": "BOLA"
+    },
+    {
+      "id": "A3",
+      "principal": "usr_seller_x",
+      "action": "listing:write",
+      "resource": "lst_x_001",
+      "owner": "usr_seller_x",
+      "tenant": "ten_shop_x",
+      "state": "ACTIVE",
+      "expected": "ALLOW"
+    },
+    {
+      "id": "A4",
+      "principal": "usr_seller_y",
+      "action": "listing:write",
+      "resource": "lst_x_001",
+      "owner": "usr_seller_x",
+      "tenant": "ten_shop_x",
+      "state": "ACTIVE",
+      "expected": "DENY",
+      "threat": "CROSS_TENANT"
+    },
+    {
+      "id": "A5",
+      "principal": "usr_seller_x",
+      "action": "order:read",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CAPTURED",
+      "expected": "ALLOW"
+    },
+    {
+      "id": "A6",
+      "principal": "usr_seller_y",
+      "action": "order:read",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CAPTURED",
+      "expected": "DENY",
+      "threat": "CROSS_TENANT"
+    },
+    {
+      "id": "A7",
+      "principal": "usr_buyer_a",
+      "action": "order:refund",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CAPTURED",
+      "expected": "DENY",
+      "threat": "BFLA"
+    },
+    {
+      "id": "A8",
+      "principal": "usr_op_admin",
+      "action": "order:refund",
+      "resource": "ord_0001",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CAPTURED",
+      "expected": "ALLOW"
+    },
+    {
+      "id": "A9",
+      "principal": "usr_op_admin",
+      "action": "order:refund",
+      "resource": "ord_0002",
+      "owner": "usr_buyer_a",
+      "tenant": "ten_shop_x",
+      "state": "CREATED",
+      "expected": "DENY",
+      "threat": "INVALID_STATE"
+    }
+  ]
+}

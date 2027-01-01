@@ -1,0 +1,216 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      RO_DUMP_PASSWORD: ${RO_DUMP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./infra/postgres/ro-dump.sh:/docker-entrypoint-initdb.d/02-ro-dump.sh:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  vault:
+    image: hashicorp/vault:1.17
+    container_name: vault
+    command: ["server", "-dev", "-dev-listen-address=0.0.0.0:8200"]
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_ROOT_TOKEN}
+      VAULT_ROOT_TOKEN: ${VAULT_ROOT_TOKEN}
+      VAULT_SVC_ORDER_TOKEN: ${VAULT_SVC_ORDER_TOKEN}
+      VAULT_SVC_PAYMENT_TOKEN: ${VAULT_SVC_PAYMENT_TOKEN}
+      VAULT_ADDR: http://127.0.0.1:8200
+    volumes:
+      - ./infra/vault/init-vault.sh:/vault/init-vault.sh:ro
+    ports:
+      - "8200:8200"
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
+    entrypoint: ["/bin/bash", "/opt/keycloak/start-keycloak.sh"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_HOSTNAME: ${KC_HOSTNAME}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      LAB_BUYER_PASS: ${LAB_BUYER_PASS}
+      LAB_SELLER_PASS: ${LAB_SELLER_PASS}
+      LAB_ADMIN_PASS: ${LAB_ADMIN_PASS}
+      KC_SVC_ORDER_SECRET: ${KC_SVC_ORDER_SECRET}
+      KC_SVC_PAYMENT_SECRET: ${KC_SVC_PAYMENT_SECRET}
+    volumes:
+      - ./infra/keycloak/realm-marketplace.json:/tmp/realm-marketplace.template.json:ro
+      - ./infra/keycloak/start-keycloak.sh:/opt/keycloak/start-keycloak.sh:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks:
+      - marketplace-net
+
+  envoy:
+    image: envoyproxy/envoy:v1.31-latest
+    container_name: envoy
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "info"]
+    volumes:
+      - ./infra/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9901 && printf \"GET /ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"LIVE\" <&3'",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  # Phase 2: Policy Engine (OPA)
+  opa:
+    image: openpolicyagent/opa:0.69.0
+    container_name: opa
+    profiles: ["phase2", "full"]
+    command: ["run", "--server", "--addr=:8181", "/policies"]
+    volumes:
+      - ./policies:/policies:ro
+    ports:
+      - "8181:8181"
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  # Phase 3: Order Service (Track B + D + State Machine)
+  # Note: port 8001 is intentionally NOT published to host; VAULT_ROOT_TOKEN is NOT passed.
+  order-service:
+    build: ./services/order-service
+    container_name: order-service
+    profiles: ["phase3", "full"]
+    environment:
+      SECURITY_MODE: ${SECURITY_MODE}
+      DEK_CACHE_TTL: ${DEK_CACHE_TTL}
+      OPA_URL: ${OPA_URL}
+      VAULT_ADDR: ${VAULT_ADDR}
+      VAULT_SVC_ORDER_TOKEN: ${VAULT_SVC_ORDER_TOKEN}
+      DATABASE_URL: ${DATABASE_URL}
+      KC_JWKS_URL: ${KC_JWKS_URL}
+      KC_ISSUER: ${KC_ISSUER}
+      KC_SVC_ORDER_SECRET: ${KC_SVC_ORDER_SECRET}
+      PAYMENT_ADAPTER_URL: ${PAYMENT_ADAPTER_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  # Phase 4: Payment Adapter (Track E)
+  # Note: VAULT_ROOT_TOKEN is NOT passed.
+  payment-adapter:
+    build: ./services/payment-adapter
+    container_name: payment-adapter
+    profiles: ["phase4", "full"]
+    environment:
+      SECURITY_MODE: ${SECURITY_MODE}
+      DATABASE_URL: ${DATABASE_URL}
+      ORDER_SERVICE_URL: ${ORDER_SERVICE_URL}
+      PSP_URL: ${PSP_URL}
+      KC_JWKS_URL: ${KC_JWKS_URL}
+      KC_ISSUER: ${KC_ISSUER}
+      KC_SVC_PAYMENT_SECRET: ${KC_SVC_PAYMENT_SECRET}
+      VAULT_ADDR: ${VAULT_ADDR}
+      VAULT_SVC_PAYMENT_TOKEN: ${VAULT_SVC_PAYMENT_TOKEN}
+      WEBHOOK_TARGET_URI: ${WEBHOOK_TARGET_URI}
+    volumes:
+      - psp-keys:/keys:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      psp-mock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+  # Phase 4: PSP Mock (Track E)
+  psp-mock:
+    build: ./services/psp-mock
+    container_name: psp-mock
+    profiles: ["phase4", "full"]
+    volumes:
+      - psp-keys:/keys
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - marketplace-net
+
+networks:
+  marketplace-net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  psp-keys:

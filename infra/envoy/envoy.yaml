@@ -1,0 +1,126 @@
+admin:
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: 9901
+
+static_resources:
+  listeners:
+    - name: gateway_listener
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 8000
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingress_http
+                codec_type: AUTO
+                route_config:
+                  name: marketplace_routes
+                  virtual_hosts:
+                    - name: marketplace_vhost
+                      domains: ["*"]
+                      routes:
+                        # Local gateway health endpoint
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+                        # Orders & Listings -> order-service (JWT required)
+                        - match:
+                            prefix: "/orders"
+                          route:
+                            cluster: order_service
+                        - match:
+                            prefix: "/listings"
+                          route:
+                            cluster: order_service
+                        # PSP Webhook -> payment-adapter (RFC 9421 verified by payment-adapter)
+                        - match:
+                            prefix: "/webhooks/psp"
+                          route:
+                            cluster: payment_adapter
+                        # Note: /payments* is intentionally NOT exposed externally
+                http_filters:
+                  - name: envoy.filters.http.jwt_authn
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+                      providers:
+                        keycloak:
+                          issuer: http://localhost:8080/realms/marketplace
+                          audiences:
+                            - order-api
+                          remote_jwks:
+                            http_uri:
+                              uri: http://keycloak:8080/realms/marketplace/protocol/openid-connect/certs
+                              cluster: keycloak_jwks
+                              timeout: 5s
+                            cache_duration: 300s
+                          forward: true
+                      rules:
+                        # Bypass JWT for gateway health check
+                        - match:
+                            path: "/healthz"
+                        # Bypass JWT for PSP webhook (verified with RFC 9421 in payment-adapter)
+                        - match:
+                            prefix: "/webhooks/psp"
+                        # Require valid Keycloak JWT for /orders and /listings
+                        - match:
+                            prefix: "/orders"
+                          requires:
+                            provider_name: keycloak
+                        - match:
+                            prefix: "/listings"
+                          requires:
+                            provider_name: keycloak
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+    - name: keycloak_jwks
+      type: STRICT_DNS
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: keycloak_jwks
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: keycloak
+                      port_value: 8080
+
+    - name: order_service
+      type: STRICT_DNS
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: order_service
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: order-service
+                      port_value: 8001
+
+    - name: payment_adapter
+      type: STRICT_DNS
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: payment_adapter
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: payment-adapter
+                      port_value: 8002

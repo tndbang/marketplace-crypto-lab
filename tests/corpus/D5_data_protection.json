@@ -1,0 +1,82 @@
+{
+  "keys_metadata": [
+    {
+      "key_id": "kek-pii-orders",
+      "purpose": "envelope_wrap_dek",
+      "algorithm": "aes256-gcm96",
+      "current_version": 1,
+      "exportable": false
+    },
+    {
+      "key_id": "psp-webhook-ed25519",
+      "purpose": "verify_rfc9421",
+      "algorithm": "ed25519",
+      "current_version": 1,
+      "exportable": "public_only"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "P0_DB_EXFILTRATION_DUMP",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 1,
+      "aad": "ten_shop_x:ord_0001:v1",
+      "kms_action": "none",
+      "caller": "ro_dump",
+      "expected": "NO_PLAINTEXT_PII"
+    },
+    {
+      "case_id": "P1_NORMAL_DECRYPT",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 1,
+      "aad": "ten_shop_x:ord_0001:v1",
+      "kms_action": "unwrap_dek",
+      "caller": "svc_order",
+      "expected": "ALLOW"
+    },
+    {
+      "case_id": "P2_AAD_SWAP_ATTACK",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 1,
+      "aad": "ten_shop_y:ord_0002:v1",
+      "kms_action": "unwrap_dek",
+      "caller": "svc_order",
+      "expected": "DENY_TAG_FAIL"
+    },
+    {
+      "case_id": "P3_UNAUTH_KMS_CALL",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 1,
+      "aad": "ten_shop_x:ord_0001:v1",
+      "kms_action": "unwrap_dek",
+      "caller": "svc_payment",
+      "expected": "DENY_403"
+    },
+    {
+      "case_id": "P4_ROTATE_READ_OLD",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 1,
+      "active_kek_version": 2,
+      "aad": "ten_shop_x:ord_0001:v1",
+      "kms_action": "unwrap_dek",
+      "caller": "svc_order",
+      "expected": "ALLOW"
+    },
+    {
+      "case_id": "P5_ROTATE_WRITE_NEW",
+      "field_class": "PII",
+      "encryption_mode": "AES-256-GCM+ENVELOPE",
+      "key_version": 2,
+      "active_kek_version": 2,
+      "aad": "ten_shop_x:ord_0003:v2",
+      "kms_action": "wrap_dek",
+      "caller": "svc_order",
+      "expected": "ALLOW"
+    }
+  ]
+}

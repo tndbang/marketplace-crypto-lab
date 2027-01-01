@@ -1,0 +1,56 @@
+{
+  "listings": [
+    {
+      "listing_id": "lst_x_001",
+      "seller_id": "usr_seller_x",
+      "tenant_id": "ten_shop_x",
+      "title": "Sample Keyboard",
+      "price": 1500000,
+      "currency": "VND",
+      "status": "ACTIVE"
+    },
+    {
+      "listing_id": "lst_y_001",
+      "seller_id": "usr_seller_y",
+      "tenant_id": "ten_shop_y",
+      "title": "Sample Mouse",
+      "price": 750000,
+      "currency": "VND",
+      "status": "ACTIVE"
+    }
+  ],
+  "pii_samples": {
+    "usr_buyer_a": {
+      "email": "buyer.a@example.test",
+      "phone": "+84900000001",
+      "address": "So 1 Duong Mau, Phuong Test, TP Gia Lap"
+    },
+    "usr_buyer_b": {
+      "email": "buyer.b@example.test",
+      "phone": "+84900000002",
+      "address": "So 2 Duong Mau, Phuong Test, TP Gia Lap"
+    }
+  },
+  "orders": [
+    {
+      "order_id": "ord_0001",
+      "buyer_id": "usr_buyer_a",
+      "seller_id": "usr_seller_x",
+      "tenant_id": "ten_shop_x",
+      "listing_id": "lst_x_001",
+      "amount": 1500000,
+      "currency": "VND",
+      "state": "PAYMENT_PENDING"
+    },
+    {
+      "order_id": "ord_0002",
+      "buyer_id": "usr_buyer_a",
+      "seller_id": "usr_seller_x",
+      "tenant_id": "ten_shop_x",
+      "listing_id": "lst_x_001",
+      "amount": 1500000,
+      "currency": "VND",
+      "state": "CREATED"
+    }
+  ]
+}

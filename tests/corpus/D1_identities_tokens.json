@@ -1,0 +1,130 @@
+{
+  "principals": [
+    {
+      "sub": "usr_buyer_a",
+      "actor_type": "buyer",
+      "role": "buyer",
+      "tenant_id": null,
+      "aud": "order-api",
+      "scopes": ["order:create", "order:read"]
+    },
+    {
+      "sub": "usr_buyer_b",
+      "actor_type": "buyer",
+      "role": "buyer",
+      "tenant_id": null,
+      "aud": "order-api",
+      "scopes": ["order:create", "order:read"]
+    },
+    {
+      "sub": "usr_seller_x",
+      "actor_type": "seller",
+      "role": "seller",
+      "tenant_id": "ten_shop_x",
+      "aud": "order-api",
+      "scopes": ["listing:write", "order:read"]
+    },
+    {
+      "sub": "usr_seller_y",
+      "actor_type": "seller",
+      "role": "seller",
+      "tenant_id": "ten_shop_y",
+      "aud": "order-api",
+      "scopes": ["listing:write", "order:read"]
+    },
+    {
+      "sub": "usr_op_admin",
+      "actor_type": "operator",
+      "role": "operator",
+      "tenant_id": "ten_platform",
+      "aud": ["order-api", "kms-admin"],
+      "scopes": ["order:refund", "key:rotate"]
+    },
+    {
+      "sub": "svc_order",
+      "actor_type": "service",
+      "role": "service",
+      "tenant_id": "ten_platform",
+      "aud": "payment-adapter",
+      "scopes": ["payment:init"]
+    },
+    {
+      "sub": "svc_payment",
+      "actor_type": "service",
+      "role": "service",
+      "tenant_id": "ten_platform",
+      "aud": "order-api",
+      "scopes": ["order:state_update"]
+    },
+    {
+      "sub": "ext_psp_mock",
+      "actor_type": "partner_psp",
+      "role": "partner_psp",
+      "tenant_id": "ext_psp",
+      "aud": "webhook-endpoint",
+      "scopes": ["webhook:payment_event"]
+    }
+  ],
+  "token_test_cases": [
+    {
+      "case_id": "T1_VALID",
+      "sub": "usr_buyer_a",
+      "iss": "kc-lab",
+      "aud": "order-api",
+      "kid": "jwks-v1",
+      "alg": "RS256",
+      "exp_offset_s": 300,
+      "expected": "ALLOW"
+    },
+    {
+      "case_id": "T2_EXPIRED",
+      "sub": "usr_buyer_a",
+      "iss": "kc-lab",
+      "aud": "order-api",
+      "kid": "jwks-v1",
+      "alg": "RS256",
+      "exp_offset_s": -60,
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "T3_WRONG_AUD",
+      "sub": "usr_buyer_a",
+      "iss": "kc-lab",
+      "aud": "admin-api",
+      "kid": "jwks-v1",
+      "alg": "RS256",
+      "exp_offset_s": 300,
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "T4_WRONG_ISS",
+      "sub": "usr_buyer_a",
+      "iss": "evil-idp",
+      "aud": "order-api",
+      "kid": "jwks-v1",
+      "alg": "RS256",
+      "exp_offset_s": 300,
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "T5_UNKNOWN_KID",
+      "sub": "usr_buyer_a",
+      "iss": "kc-lab",
+      "aud": "order-api",
+      "kid": "jwks-unknown",
+      "alg": "RS256",
+      "exp_offset_s": 300,
+      "expected": "DENY_401"
+    },
+    {
+      "case_id": "T6_ALG_CONFUSION",
+      "sub": "usr_buyer_a",
+      "iss": "kc-lab",
+      "aud": "order-api",
+      "kid": "jwks-v1",
+      "alg": "none",
+      "exp_offset_s": 300,
+      "expected": "DENY_401"
+    }
+  ]
+}
