@@ -1,0 +1,77 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\HP\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: E:\UIT\Crypto\Project\marketplace-crypto-lab
+plugins: anyio-4.17.0, platformdirs-4.14.10
+collecting ... collected 12 items
+
+tests/security_tests/test_d1_tokens.py::test_d1_token_matrix                         D1 Token Validation Matrix (T1-T6 — Envoy/order-service)                        
+┌──────────────────┬───────┬──────────┬───────────┬──────────────┬──────────────────┬─────────┬────────┐
+│ Case             │ Alg   │ Iss      │ Aud       │ Kid          │ Expected         │ Actual  │ Result │
+├──────────────────┼───────┼──────────┼───────────┼──────────────┼──────────────────┼─────────┼────────┤
+│ T1_VALID         │ RS256 │ kc-lab   │ order-api │ jwks-v1      │ 200              │ 200/200 │ PASS   │
+│ T2_EXPIRED       │ RS256 │ kc-lab   │ order-api │ jwks-v1      │ 401              │ 401/401 │ PASS   │
+│ T3_WRONG_AUD     │ RS256 │ kc-lab   │ admin-api │ jwks-v1      │ 403(gw)/401(svc) │ 403/401 │ PASS   │
+│ T4_WRONG_ISS     │ RS256 │ evil-idp │ order-api │ jwks-v1      │ 401              │ 401/401 │ PASS   │
+│ T5_UNKNOWN_KID   │ RS256 │ kc-lab   │ order-api │ jwks-unknown │ 401              │ 401/401 │ PASS   │
+│ T6_ALG_CONFUSION │ none  │ kc-lab   │ order-api │ jwks-v1      │ 401              │ 401/401 │ PASS   │
+└──────────────────┴───────┴──────────┴───────────┴──────────────┴──────────────────┴─────────┴────────┘
+PASSED
+tests/security_tests/test_d2_authz.py::test_d2_authz_matrix                  D2 Authorization Matrix (mode=mitigated, false_allow=0, false_deny=0)                  
+┌────┬──────────────┬───────────────┬───────────┬──────────┬───────────────┬──────────┬──────┬─────────┐
+│ ID │ Principal    │ Action        │ Resource  │ State    │ Threat        │ Expected │ HTTP │ Verdict │
+├────┼──────────────┼───────────────┼───────────┼──────────┼───────────────┼──────────┼──────┼─────────┤
+│ A1 │ usr_buyer_a  │ order:read    │ ord_0001  │ CREATED  │ -             │ ALLOW    │ 200  │ PASS    │
+│ A2 │ usr_buyer_b  │ order:read    │ ord_0001  │ CREATED  │ BOLA          │ DENY     │ 403  │ PASS    │
+│ A3 │ usr_seller_x │ listing:write │ lst_x_001 │ ACTIVE   │ -             │ ALLOW    │ 200  │ PASS    │
+│ A4 │ usr_seller_y │ listing:write │ lst_x_001 │ ACTIVE   │ CROSS_TENANT  │ DENY     │ 403  │ PASS    │
+│ A5 │ usr_seller_x │ order:read    │ ord_0001  │ CAPTURED │ -             │ ALLOW    │ 200  │ PASS    │
+│ A6 │ usr_seller_y │ order:read    │ ord_0001  │ CAPTURED │ CROSS_TENANT  │ DENY     │ 403  │ PASS    │
+│ A7 │ usr_buyer_a  │ order:refund  │ ord_0001  │ CAPTURED │ BFLA          │ DENY     │ 403  │ PASS    │
+│ A8 │ usr_op_admin │ order:refund  │ ord_0001  │ CAPTURED │ -             │ ALLOW    │ 200  │ PASS    │
+│ A9 │ usr_op_admin │ order:refund  │ ord_0002  │ CREATED  │ INVALID_STATE │ DENY     │ 403  │ PASS    │
+└────┴──────────────┴───────────────┴───────────┴──────────┴───────────────┴──────────┴──────┴─────────┘
+PASSED
+tests/security_tests/test_d2_authz.py::test_d2_fail_closed_opa_down PASSED
+tests/security_tests/test_d4_webhooks.py::test_d4_webhook_matrix                    D4 Webhook & State Machine Matrix (mode=mitigated)                    
+┌────────────────────┬─────────────────┬──────────┬────────┬──────────┬────────┬────────┐
+│ Case               │ Variant         │ Order    │ Nonce  │ Expected │ Actual │ Result │
+├────────────────────┼─────────────────┼──────────┼────────┼──────────┼────────┼────────┤
+│ W1_VALID_CAPTURE   │ VALID           │ ord_0001 │ n_0001 │ 200      │ 200    │ PASS   │
+│ W2_TAMPERED_AMOUNT │ TAMPERED_AMOUNT │ ord_0001 │ n_0002 │ 401      │ 401    │ PASS   │
+│ W3_FORGED_KEY      │ INVALID_SIG     │ ord_0001 │ n_0003 │ 401      │ 401    │ PASS   │
+│ W4_REPLAY_EXACT    │ REPLAY_EXACT    │ ord_0001 │ n_0001 │ 409      │ 409    │ PASS   │
+│ W5_STALE_TIMESTAMP │ EXPIRED_TS      │ ord_0001 │ n_0004 │ 401      │ 401    │ PASS   │
+│ W6_INVALID_STATE   │ VALID           │ ord_0002 │ n_0005 │ 409      │ 409    │ PASS   │
+│ W7_ROTATED_PSP_KEY │ ROTATED_KEY     │ ord_0001 │ n_0006 │ 401      │ 401    │ PASS   │
+└────────────────────┴─────────────────┴──────────┴────────┴──────────┴────────┴────────┘
+PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_p0_db_exfiltration_dump PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_p1_normal_decrypt PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_p2_aad_swap_attack PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_p3_unauth_kms_call PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_p4_p5_key_rotation_and_summary                            D5 Data Protection & KMS (P0-P5)                           
+┌─────────────────────────┬─────────────────────────────────────────────────┬────────┐
+│ Case                    │ Detail                                          │ Result │
+├─────────────────────────┼─────────────────────────────────────────────────┼────────┤
+│ P0_DB_EXFILTRATION_DUMP │ ro_dump sees no plaintext PII; listings denied  │ PASS   │
+│ P1_NORMAL_DECRYPT       │ ord_0001 decrypts cleanly (v1)                  │ PASS   │
+│ P2_AAD_SWAP_ATTACK      │ ten_shop_y:ord_0002:v1 raises InvalidTag        │ PASS   │
+│ P3_UNAUTH_KMS_CALL      │ svc_payment decrypt -> 403                      │ PASS   │
+│ P4_ROTATE_READ_OLD      │ ord_0001 (v1) still readable after rotate to v2 │ PASS   │
+│ P5_ROTATE_WRITE_NEW     │ ord_0003 written with vault:v2: / v2            │ PASS   │
+└─────────────────────────┴─────────────────────────────────────────────────┴────────┘
+PASSED
+tests/security_tests/test_d5_data_kms.py::test_d5_fail_closed_vault_down PASSED
+tests/security_tests/test_d7_audit.py::test_d7_audit_redaction_and_hash_chain                           D7 Audit Log Redaction & Integrity                          
+┌───────────────────┬───────────────────────────────────────────────────────┬────────┐
+│ Check             │ Detail                                                │ Result │
+├───────────────────┼───────────────────────────────────────────────────────┼────────┤
+│ Redaction scan    │ 26 rows clean (no Bearer/email/phone/address/raw DEK) │ PASS   │
+│ Hash-chain verify │ All 26 records valid prev_hash -> entry_hash          │ PASS   │
+│ Tamper simulation │ Detected: entry_hash mismatch at index 0 (id=1)       │ PASS   │
+└───────────────────┴───────────────────────────────────────────────────────┴────────┘
+PASSED
+tests/security_tests/test_d7_audit.py::test_d7_audit_append_only_trigger PASSED
+
+============================= 12 passed in 50.22s =============================

@@ -1,0 +1,18 @@
+{
+  "timestamp": "2027-01-02T04:27:15Z",
+  "security_mode": "mitigated",
+  "random_seed": 42,
+  "counts": {
+    "listings": 2,
+    "orders": 2,
+    "payment_intents": 2
+  },
+  "order_ids": [
+    "ord_0001",
+    "ord_0002"
+  ],
+  "payment_intent_ids": [
+    "pi_0001",
+    "pi_0002"
+  ]
+}
