@@ -1,3 +1,48 @@
+# Cryptographic Trust Architecture for Online Marketplace (Track B + D + E)
+
+> **Môn:** NT219 / NT2205 — Capstone Project 17  
+> **Tài liệu liên quan:** `PLAN.md` | `STRUCT.md` | `REFERENCE.md`
+
+## Hướng dẫn chạy lại toàn bộ thí nghiệm (5 bước)
+
+1. **Chuẩn bị biến môi trường & Python venv**
+   ```bash
+   cp .env.example .env   # điền mật khẩu/token lab cục bộ
+   python -m venv .venv
+   .venv/Scripts/python -m pip install -r tests/requirements.txt   # Linux/macOS: .venv/bin/python
+   ```
+2. **Khởi động 8 container lõi & khởi tạo Vault**
+   ```bash
+   docker compose --profile full up -d --build
+   docker compose exec -T vault sh /vault/init-vault.sh
+   ```
+3. **Seed dữ liệu & chạy kiểm thử bảo mật (`mitigated` & `baseline`)**
+   ```bash
+   make test-mitigated   # -> evidence/mitigated/pytest_report.txt (12 passed, false_allow=0)
+   make test-baseline    # -> evidence/baseline/pytest_report.txt (8 passed, 4 skipped)
+   ```
+4. **Chạy Benchmark `D6`**
+   ```bash
+   make bench            # -> evidence/benchmarks/D6_performance.csv
+   ```
+5. **Xuất & kiểm chứng Audit Log `D7`**
+   ```bash
+   make export-audit     # -> evidence/audit/D7_audit_logs.jsonl (đã redact, hash-chain hợp lệ)
+   ```
+
+## Mapping bằng chứng với các mục đồ án
+
+| Track | Artifact / Evidence | Ý nghĩa kiểm chứng |
+| :--- | :--- | :--- |
+| **D1 (Token AuthN)** | `tests/security_tests/test_d1_tokens.py` | `T1–T6`: chặn hết hạn, sai `aud`, sai `iss`, `kid` lạ, `alg: "none"` |
+| **Track B (D2 AuthZ)** | `policies/authz.rego`, `evidence/*/pytest_report.txt` | `A1–A9`: `baseline` `false_allow=4` vs `mitigated` `false_allow=0` |
+| **Track D (D5 PII/KMS)** | `services/order-service/app/crypto_envelope.py` | `P0–P5`: AES-256-GCM + AAD + Vault Envelope + rotation `v1 → v2` |
+| **Track E (D4 Webhook)** | `services/payment-adapter/`, `services/psp-mock/` | `W1–W7`: RFC 9421 + RFC 9530 + Ed25519 + replay + state machine |
+| **D6 (Performance)** | `evidence/benchmarks/D6_performance.csv` | `p50/p95/p99`, `rps`, `cpu_pct`, `kms_calls_per_req`, `bytes_overhead` |
+| **D7 (Audit Log)** | `evidence/audit/D7_audit_logs.jsonl` | Redaction sạch & hash-chain `prev_hash → entry_hash` hợp lệ |
+
+---
+
 # Phần 1. Kiến trúc hệ thống
 ## 5.1 Actors / Security Principals
 

@@ -128,6 +128,8 @@ services:
     profiles: ["phase3", "full"]
     environment:
       SECURITY_MODE: ${SECURITY_MODE}
+      OPA_ENABLED: ${OPA_ENABLED:-}
+      ENCRYPTION_ENABLED: ${ENCRYPTION_ENABLED:-}
       DEK_CACHE_TTL: ${DEK_CACHE_TTL}
       OPA_URL: ${OPA_URL}
       VAULT_ADDR: ${VAULT_ADDR}
