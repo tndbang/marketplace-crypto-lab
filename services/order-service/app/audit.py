@@ -53,7 +53,7 @@ def write_audit(
     kms_key_version: int | None = None,
     state_transition: str | None = None,
 ) -> None:
-    ts_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     actor_clean = redact_value(actor)
     action_clean = redact_value(action)
     resource_clean = redact_value(resource)

@@ -1,6 +1,6 @@
 {
-  "timestamp": "2027-01-02T04:27:15Z",
-  "security_mode": "mitigated",
+  "timestamp": "2027-01-02T13:08:39Z",
+  "security_mode": "baseline",
   "random_seed": 42,
   "counts": {
     "listings": 2,

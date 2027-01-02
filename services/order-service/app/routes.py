@@ -27,8 +27,15 @@ class PatchListingRequest(BaseModel):
 
 
 class InternalStateUpdateRequest(BaseModel):
-    target_state: str
+    target_state: str | None = None
+    state: str | None = None
     payment_intent_id: str | None = None
+
+    def resolved_target_state(self) -> str:
+        val = self.target_state or self.state
+        if not val:
+            raise HTTPException(status_code=422, detail="Missing target_state or state")
+        return val
 
 
 @router.get("/health")
@@ -280,6 +287,7 @@ def pay_order(order_id: str, request: Request) -> dict[str, Any]:
         "order_id": updated["order_id"],
         "state": updated["state"],
         "payment": payment_info,
+        "payment_intent": payment_info,
     }
 
 
@@ -348,7 +356,7 @@ def internal_update_order_state(
         raise HTTPException(status_code=404, detail="Order not found")
 
     current_state = order_row["state"]
-    target_state = body.target_state
+    target_state = body.resolved_target_state()
 
     # Idempotent retry: same target state and matching payment_intent_id
     if (
